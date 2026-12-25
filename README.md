@@ -2,6 +2,14 @@
 
 An HTTPS camera viewfinder for iPhone. Hand detection runs in the browser. A deliberate pinch or the shutter sends a single JPEG crop to the selected local inference engine.
 
+## Public app
+
+Open [RETICLE](https://szae444.github.io/reticle/) in a WebGPU-capable browser. On iPhone, use Safari on iOS 26 or later. The public build checks for a GPU adapter before opening the camera. The first analysis downloads the FastVLM weights, and all image analysis runs on your device. The app uses browser storage for reuse, which Safari can clear.
+
+GitHub Actions builds and publishes the static app from `main`. Run `npm run build -- --mode pages` to reproduce that build. The regular local build supports both Ollama and FastVLM.
+
+The viewfinder uses [Inter](https://github.com/rsms/inter) for readable controls and results, [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) for telemetry, and [Lucide](https://github.com/lucide-icons/lucide) for control icons. Fonts are bundled via Fontsource.
+
 ## Windows setup
 
 From PowerShell:
