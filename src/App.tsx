@@ -60,6 +60,7 @@ export default function App() {
     };
   });
   const [preset, setPreset] = useState<PromptPreset>("Identify"),
+    [focusStatus, setFocusStatus] = useState<"target" | "auto">("auto"),
     [zoom, setZoom] = useState(1),
     [settings, setSettings] = useState(false),
     [starting, setStarting] = useState(false);
@@ -240,6 +241,7 @@ export default function App() {
     front: camera.front,
     zoom,
     setZoom,
+    focusStatus: setFocusStatus,
     phase: busy || settings ? "busy" : result ? "result" : "aim",
     fraction: config.fraction,
     enter: config.enter,
@@ -363,6 +365,7 @@ export default function App() {
           config={config}
           onDeviceOnly={publicBuild}
           mobileApple={mobileApple}
+          focusStatus={camera.ready ? focusStatus : undefined}
           update={configure}
           close={() => {
             setSettings(false);

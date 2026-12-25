@@ -27,12 +27,14 @@ export function SettingsDrawer({
   close,
   onDeviceOnly,
   mobileApple,
+  focusStatus,
 }: {
   config: Config;
   update: (c: Config) => void;
   close: () => void;
   onDeviceOnly: boolean;
   mobileApple: boolean;
+  focusStatus?: "target" | "auto";
 }) {
   const [list, setList] = useState<string[]>([]),
     [status, setStatus] = useState(""),
@@ -175,6 +177,13 @@ export function SettingsDrawer({
         curled. Move your hand up to zoom in or down to zoom out. Lower your
         hand to keep that zoom.
       </p>
+      {focusStatus && (
+        <p>
+          {focusStatus === "target"
+            ? "Target focus follows the crop box when you hold it steady."
+            : "The camera uses its own autofocus. This browser or camera does not expose focus at a specific point."}
+        </p>
+      )}
     </dialog>
   );
 }

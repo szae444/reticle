@@ -3,6 +3,7 @@ import { createTracker } from "../vision/handTracker";
 import { GestureMachine } from "../vision/gestureStateMachine";
 import { OneEuroFilter } from "../vision/oneEuroFilter";
 import { HandZoom } from "../vision/handZoom";
+import { TargetFocus } from "../vision/targetFocus";
 import { projection, region } from "../vision/roiCropper";
 import type { HandFrame, CropRegion } from "../types/vision";
 type Options = {
@@ -13,6 +14,7 @@ type Options = {
   front: boolean;
   zoom: number;
   setZoom: (value: number) => void;
+  focusStatus: (status: "target" | "auto") => void;
   phase: "aim" | "busy" | "result";
   fraction: number;
   enter: number;
@@ -43,6 +45,10 @@ export function useReticleLoop(options: Options) {
     let hand: HandFrame | undefined, tip: { x: number; y: number } | undefined;
     const filter = new OneEuroFilter();
     const handZoom = new HandZoom();
+    let focus: TargetFocus | undefined;
+    let focusTrack: MediaStreamTrack | undefined;
+    let reportedFocus: "target" | "auto" | undefined;
+    let zooming = false;
     let state = machine.current.update(undefined, 0, "aim", 0.35, 0.48);
     void createTracker(options.lowMemory)
       .then((value) => {
@@ -97,6 +103,7 @@ export function useReticleLoop(options: Options) {
           o.release,
         );
         zoom = gesture.zoom;
+        zooming = gesture.engaged;
         if (zoom !== o.zoom) o.setZoom(zoom);
         state = machine.current.update(
           gesture.engaged ? undefined : hand,
@@ -115,6 +122,26 @@ export function useReticleLoop(options: Options) {
         tip,
         hand,
         { width: c.clientWidth, height: c.clientHeight, zoom },
+      );
+      const track = (v.srcObject as MediaStream | null)?.getVideoTracks()[0];
+      if (track !== focusTrack) {
+        focusTrack = track;
+        focus = track ? new TargetFocus(track) : undefined;
+      }
+      const focusStatus = focus?.supported ? "target" : "auto";
+      if (reportedFocus !== focusStatus) {
+        reportedFocus = focusStatus;
+        o.focusStatus(focusStatus);
+      }
+      const rFocus = target.current;
+      focus?.update(
+        hand && tip && !zooming && o.phase === "aim"
+          ? {
+              x: (rFocus.x + rFocus.size / 2) / v.videoWidth,
+              y: (rFocus.y + rFocus.size / 2) / v.videoHeight,
+            }
+          : undefined,
+        now,
       );
       if (state.action === "capture") {
         state = { state: "ANALYZING", progress: 0 };
@@ -213,6 +240,8 @@ export function useReticleLoop(options: Options) {
       hand = undefined;
       filter.reset();
       handZoom.reset();
+      zooming = false;
+      focus?.update(undefined, performance.now());
       machine.current.dismiss(performance.now());
       if (!document.hidden) raf = requestAnimationFrame(draw);
     };
