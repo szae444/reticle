@@ -1,7 +1,9 @@
 import { z } from "zod";
-export type VLMMode = "lan" | "webgpu";
+export type VLMMode = "lan" | "webgpu" | "lite";
 export const presets = ["Identify", "Explain", "Translate", "Inspect"] as const;
-export type PromptPreset = (typeof presets)[number];
+export const litePresets = ["Identify", "Read text"] as const;
+export type PromptPreset =
+  (typeof presets)[number] | (typeof litePresets)[number];
 export const AnalysisResultSchema = z.object({
   title: z.string().trim().min(1).describe("Short name of the object or text"),
   category: z.string().trim().min(1).describe("Uppercase category"),

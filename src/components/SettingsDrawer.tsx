@@ -26,11 +26,13 @@ export function SettingsDrawer({
   update,
   close,
   onDeviceOnly,
+  allowFastVLM,
 }: {
   config: Config;
   update: (c: Config) => void;
   close: () => void;
   onDeviceOnly: boolean;
+  allowFastVLM: boolean;
 }) {
   const [list, setList] = useState<string[]>([]),
     [status, setStatus] = useState(""),
@@ -73,17 +75,20 @@ export function SettingsDrawer({
           <X />
         </button>
       </header>
-      {!onDeviceOnly && (
+      {(!onDeviceOnly || allowFastVLM) && (
         <label>
           Inference engine
           <select
             value={config.mode}
             onChange={(e) => set("mode", e.target.value as VLMMode)}
           >
-            <option value="lan">LAN Ollama</option>
-            <option value="webgpu" disabled={!supportsGPU()}>
-              On-device FastVLM
-            </option>
+            <option value="lite">On-device object and text recognition</option>
+            {!onDeviceOnly && <option value="lan">LAN Ollama</option>}
+            {allowFastVLM && (
+              <option value="webgpu" disabled={!supportsGPU()}>
+                On-device FastVLM
+              </option>
+            )}
           </select>
         </label>
       )}
@@ -114,14 +119,16 @@ export function SettingsDrawer({
           </button>
           <p role="status">{status}</p>
         </>
-      ) : (
+      ) : config.mode === "webgpu" ? (
         <p>
           FastVLM downloads its weights on first capture. Keep Safari open.
           Switch to LAN if the device runs out of memory.
         </p>
-      )}
-      {!supportsGPU() && (
-        <p>This browser does not expose WebGPU. Use LAN Ollama.</p>
+      ) : (
+        <p>
+          Object recognition and printed English text reading use compact models
+          on this device.
+        </p>
       )}
       <label>
         Crop size · {Math.round(config.fraction * 100)}%

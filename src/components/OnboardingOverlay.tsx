@@ -5,6 +5,7 @@ type Props = {
   error: string;
   starting: boolean;
   onDevice: boolean;
+  lightweight: boolean;
 };
 
 export function OnboardingOverlay({
@@ -12,6 +13,7 @@ export function OnboardingOverlay({
   error,
   starting,
   onDevice,
+  lightweight,
 }: Props) {
   return (
     <section className="onboard">
@@ -22,7 +24,9 @@ export function OnboardingOverlay({
         </div>
         <h1>Point &amp; ask.</h1>
         <p>
-          Identify objects, read labels, and translate text through your camera.
+          {lightweight
+            ? "Identify common objects and read printed English through your camera."
+            : "Identify objects, read labels, and translate text through your camera."}
         </p>
         <div className="legend">
           <div>
@@ -51,9 +55,11 @@ export function OnboardingOverlay({
           {starting ? "Opening camera…" : "Launch Viewfinder"}
         </button>
         <small className="privacy">
-          {onDevice
-            ? "Images stay on this device. First analysis downloads the model. On iPhone, use Safari on iOS 26 or later."
-            : "LAN mode sends only the selected crop to your computer."}
+          {lightweight
+            ? "Images stay on this device."
+            : onDevice
+              ? "Images stay on this device. First analysis downloads the model. On iPhone, use Safari on iOS 26 or later."
+              : "LAN mode sends only the selected crop to your computer."}
         </small>
       </div>
     </section>

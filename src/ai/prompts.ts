@@ -6,6 +6,7 @@ import {
 } from "../types/ai";
 export const format = z.toJSONSchema(AnalysisResultSchema);
 const tasks = {
+  "Read text": "Transcribe visible text exactly. Mark unreadable fragments.",
   Identify:
     "Identify the main object and its function. Give brand or model only if legible.",
   Explain:

@@ -4,7 +4,9 @@ An HTTPS camera viewfinder for iPhone. Hand detection runs in the browser. A del
 
 ## Public app
 
-Open [RETICLE](https://szae444.github.io/reticle/) in a WebGPU-capable browser. On iPhone, use Safari on iOS 26 or later. The public build checks for a GPU adapter before opening the camera. The first analysis downloads the FastVLM weights, and all image analysis runs on your device. The app uses browser storage for reuse, which Safari can clear.
+Open [RETICLE](https://szae444.github.io/reticle/) in Safari or another modern browser with camera access. The public build defaults to compact, CPU-based recognition for common objects and printed English. Both run on the device. On supported desktop browsers, Settings also offers experimental FastVLM for explanations, translation, and inspection. Browser storage can be cleared by the operating system.
+
+The public model assets come from [TensorFlow.js MobileNet](https://github.com/tensorflow/tfjs-models/tree/master/mobilenet) and [Tesseract.js English data](https://github.com/naptha/tessdata). The app hosts the assets alongside the interface and never sends camera images to those projects.
 
 GitHub Actions builds and publishes the static app from `main`. Run `npm run build -- --mode pages` to reproduce that build. The regular local build supports both Ollama and FastVLM.
 

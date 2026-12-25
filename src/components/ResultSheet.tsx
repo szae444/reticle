@@ -1,6 +1,6 @@
 import { Volume2, X } from "lucide-react";
 import { useState } from "react";
-import { presets, type AnalysisResult, type PromptPreset } from "../types/ai";
+import type { AnalysisResult, PromptPreset } from "../types/ai";
 import { speak } from "../utils/speech";
 export function ResultSheet({
   result,
@@ -9,6 +9,7 @@ export function ResultSheet({
   close,
   rerun,
   preset,
+  presets,
 }: {
   result: AnalysisResult;
   image: string;
@@ -16,6 +17,7 @@ export function ResultSheet({
   close: () => void;
   rerun: (p: PromptPreset) => void;
   preset: PromptPreset;
+  presets: readonly PromptPreset[];
 }) {
   const [voice, setVoice] = useState("");
   return (

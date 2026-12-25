@@ -1,5 +1,5 @@
 const scope = new URL(self.registration.scope);
-const cacheName = "reticle:" + scope.pathname + ":v2";
+const cacheName = "reticle:" + scope.pathname + ":v3";
 const path = (name) => new URL(name, scope).href;
 
 self.addEventListener("install", (event) =>
@@ -72,7 +72,12 @@ self.addEventListener("fetch", (event) => {
       const cached = await cache.match(event.request);
       if (cached) return cached;
       const response = await fetch(event.request);
-      if (response.ok && url.pathname.startsWith(scope.pathname + "assets/"))
+      if (
+        response.ok &&
+        ["assets/", "models/"].some((prefix) =>
+          url.pathname.startsWith(scope.pathname + prefix),
+        )
+      )
         await cache.put(event.request, response.clone());
       return response;
     })(),

@@ -15,7 +15,9 @@ import { useReticleLoop } from "./hooks/useReticleLoop";
 import { crop, region } from "./vision/roiCropper";
 import { ollama } from "./ai/ollamaProvider";
 import { checkGPU, webgpu } from "./ai/webgpuProvider";
+import { lite } from "./ai/liteProvider";
 import {
+  litePresets,
   presets,
   type AnalysisResult,
   type PromptPreset,
@@ -37,12 +39,15 @@ function consumeInterruptedAnalysis() {
 }
 export default function App() {
   const publicBuild = import.meta.env.MODE === "pages";
+  const mobileApple =
+    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const camera = useCamera(),
     canvas = useRef<HTMLCanvasElement>(null),
     job = useRef<AbortController | null>(null),
     gpu = useRef<VLMProvider | null>(null);
   const [config, setConfig] = useState<Config>(() => {
-    let saved = {};
+    let saved: Partial<Config> = {};
     try {
       saved = JSON.parse(localStorage.getItem("reticle-settings") || "{}");
     } catch {
@@ -51,7 +56,7 @@ export default function App() {
     return {
       ...defaults,
       ...saved,
-      ...(publicBuild ? { mode: "webgpu" as const } : {}),
+      ...(publicBuild ? { mode: "lite" as const } : {}),
     };
   });
   const [preset, setPreset] = useState<PromptPreset>("Identify"),
@@ -75,6 +80,8 @@ export default function App() {
     ms: number;
     preset: PromptPreset;
   } | null>(null);
+  const availablePresets: readonly PromptPreset[] =
+    config.mode === "lite" ? litePresets : presets;
   useEffect(
     () => () => {
       job.current?.abort();
@@ -117,6 +124,8 @@ export default function App() {
       gpu.current?.dispose?.();
       gpu.current = null;
       setProgress(null);
+      setPreset("Identify");
+      setResult(null);
     }
     setConfig(next);
     try {
@@ -164,7 +173,9 @@ export default function App() {
       const provider =
         config.mode === "webgpu"
           ? gpu.current!
-          : ollama(config.base, config.model);
+          : config.mode === "lite"
+            ? lite(setStage)
+            : ollama(config.base, config.model);
       const data = await provider.analyze(image, selected, request.signal);
       if (!request.signal.aborted)
         setResult({
@@ -216,7 +227,7 @@ export default function App() {
     video: camera.video,
     canvas,
     active: camera.ready && !(busy && config.mode === "webgpu"),
-    lowMemory: config.mode === "webgpu",
+    lowMemory: config.mode !== "lan",
     front: camera.front,
     phase: busy || settings ? "busy" : result ? "result" : "aim",
     fraction: config.fraction,
@@ -227,7 +238,10 @@ export default function App() {
     capture: shoot,
     dismiss,
     cycle: () => {
-      const next = presets[(presets.indexOf(preset) + 1) % presets.length];
+      const next =
+        availablePresets[
+          (availablePresets.indexOf(preset) + 1) % availablePresets.length
+        ];
       setPreset(next);
       setToast(next);
       tick();
@@ -241,7 +255,7 @@ export default function App() {
     setTrackerError("");
     void (async () => {
       setError("");
-      if (publicBuild) await checkGPU();
+      if (config.mode === "webgpu") await checkGPU();
       await camera.start(front);
     })()
       .catch((e) => setError(String(e)))
@@ -257,11 +271,16 @@ export default function App() {
           error={camera.error || error}
           starting={starting}
           onDevice={config.mode === "webgpu"}
+          lightweight={config.mode === "lite"}
         />
       )}
       <TopStatusBar
         label={
-          config.mode === "lan" ? "LAN · " + config.model : "WEBGPU · FastVLM"
+          config.mode === "lan"
+            ? "LAN · " + config.model
+            : config.mode === "lite"
+              ? "ON DEVICE"
+              : "WEBGPU · FastVLM"
         }
         fps={fps}
         ready={camera.ready}
@@ -277,7 +296,7 @@ export default function App() {
             <div className="glass notice">
               {progress !== null && progress < 100
                 ? stage || "Checking saved model files"
-                : "Analyzing crop"}{" "}
+                : stage || "Analyzing crop"}{" "}
               <button onClick={() => job.current?.abort()}>Cancel</button>
             </div>
           )}
@@ -303,6 +322,7 @@ export default function App() {
           set={setPreset}
           shoot={() => shoot(loop.target.current ?? undefined)}
           disabled={busy}
+          presets={availablePresets}
         />
       )}
       {result && (
@@ -310,6 +330,7 @@ export default function App() {
           result={result.data}
           image={result.image}
           preset={result.preset}
+          presets={availablePresets}
           ms={result.ms}
           close={dismiss}
           rerun={(p) => {
@@ -322,6 +343,7 @@ export default function App() {
         <SettingsDrawer
           config={config}
           onDeviceOnly={publicBuild}
+          allowFastVLM={!mobileApple}
           update={configure}
           close={() => {
             setSettings(false);

@@ -1,15 +1,17 @@
 import { ScanLine } from "lucide-react";
-import { presets, type PromptPreset } from "../types/ai";
+import type { PromptPreset } from "../types/ai";
 export function ModePillBar({
   preset,
   set,
   shoot,
   disabled,
+  presets,
 }: {
   preset: PromptPreset;
   set: (p: PromptPreset) => void;
   shoot: () => void;
   disabled: boolean;
+  presets: readonly PromptPreset[];
 }) {
   return (
     <div className="controls">
@@ -21,7 +23,10 @@ export function ModePillBar({
       >
         <ScanLine />
       </button>
-      <div className="glass modes">
+      <div
+        className="glass modes"
+        style={{ gridTemplateColumns: `repeat(${presets.length}, 1fr)` }}
+      >
         {presets.map((p) => (
           <button key={p} aria-pressed={preset === p} onClick={() => set(p)}>
             {p}
