@@ -73,3 +73,14 @@ small {
 .viewfinder:has(.sheet) {
   touch-action: auto;
 }
+.zoom-controls {
+  display: flex;
+  border-radius: 100px;
+  padding-inline: 4px;
+  align-items: center;
+  font: 500 11px var(--mono);
+}
+.zoom-controls button {
+  min-width: 44px;
+  padding-inline: 6px;
+}

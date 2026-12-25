@@ -2,6 +2,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import { createTracker } from "../vision/handTracker";
 import { GestureMachine } from "../vision/gestureStateMachine";
 import { OneEuroFilter } from "../vision/oneEuroFilter";
+import { HandZoom } from "../vision/handZoom";
 import { projection, region } from "../vision/roiCropper";
 import type { HandFrame, CropRegion } from "../types/vision";
 type Options = {
@@ -10,6 +11,8 @@ type Options = {
   active: boolean;
   lowMemory: boolean;
   front: boolean;
+  zoom: number;
+  setZoom: (value: number) => void;
   phase: "aim" | "busy" | "result";
   fraction: number;
   enter: number;
@@ -39,6 +42,7 @@ export function useReticleLoop(options: Options) {
       seen = -Infinity;
     let hand: HandFrame | undefined, tip: { x: number; y: number } | undefined;
     const filter = new OneEuroFilter();
+    const handZoom = new HandZoom();
     let state = machine.current.update(undefined, 0, "aim", 0.35, 0.48);
     void createTracker(options.lowMemory)
       .then((value) => {
@@ -59,6 +63,7 @@ export function useReticleLoop(options: Options) {
         v = o.video.current,
         c = o.canvas.current;
       if (!v || !c || v.readyState < 2 || !v.videoWidth) return;
+      let zoom = o.zoom;
       if (
         tracker &&
         v.currentTime !== time &&
@@ -85,7 +90,21 @@ export function useReticleLoop(options: Options) {
           tip = undefined;
           filter.reset();
         }
-        state = machine.current.update(hand, now, o.phase, o.enter, o.release);
+        const gesture = handZoom.update(
+          o.phase === "aim" ? hand : undefined,
+          now,
+          zoom,
+          o.release,
+        );
+        zoom = gesture.zoom;
+        if (zoom !== o.zoom) o.setZoom(zoom);
+        state = machine.current.update(
+          gesture.engaged ? undefined : hand,
+          now,
+          o.phase,
+          o.enter,
+          o.release,
+        );
         if (state.action === "dismiss") o.dismiss();
         if (state.action === "cycle") o.cycle();
       }
@@ -95,6 +114,7 @@ export function useReticleLoop(options: Options) {
         o.fraction,
         tip,
         hand,
+        { width: c.clientWidth, height: c.clientHeight, zoom },
       );
       if (state.action === "capture") {
         state = { state: "ANALYZING", progress: 0 };
@@ -116,7 +136,7 @@ export function useReticleLoop(options: Options) {
       if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
-      const proj = projection(v.videoWidth, v.videoHeight, w, h, o.front);
+      const proj = projection(v.videoWidth, v.videoHeight, w, h, o.front, zoom);
       const r = o.phase === "busy" && o.locked ? o.locked : target.current;
       const a = proj.point({ x: r.x, y: r.y }),
         size = r.size * proj.scale;
@@ -192,6 +212,7 @@ export function useReticleLoop(options: Options) {
       tip = undefined;
       hand = undefined;
       filter.reset();
+      handZoom.reset();
       machine.current.dismiss(performance.now());
       if (!document.hidden) raf = requestAnimationFrame(draw);
     };

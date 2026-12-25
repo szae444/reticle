@@ -4,7 +4,9 @@ An HTTPS camera viewfinder for iPhone. Hand detection runs in the browser. A del
 
 ## Public app
 
-Open [RETICLE](https://szae444.github.io/reticle/) in Safari or another modern browser with camera access. The public build defaults to compact, CPU-based recognition for common objects and printed English. Both run on the device. On supported desktop browsers, Settings also offers experimental FastVLM for explanations, translation, and inspection. Browser storage can be cleared by the operating system.
+Open [RETICLE](https://szae444.github.io/reticle/) in Safari or another modern browser with camera access. The public build defaults to compact, CPU-based recognition for common objects and printed English. Both run on the device. Settings also offers FastVLM on WebGPU-capable browsers for explanations, translation, and inspection. FastVLM on iPhone is experimental because Safari can terminate a tab under memory pressure. Reloading the public app restores lightweight mode. Browser storage can be cleared by the operating system.
+
+Hold your index, middle, and ring fingers up with your pinky curled, then slide your hand up to zoom in or down to zoom out. Release the pose to keep the selected zoom. The on-screen minus, plus, and reset controls cover the same 1×–3× range.
 
 The public model assets come from [TensorFlow.js MobileNet](https://github.com/tensorflow/tfjs-models/tree/master/mobilenet) and [Tesseract.js English data](https://github.com/naptha/tessdata). The app hosts the assets alongside the interface and never sends camera images to those projects.
 

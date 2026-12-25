@@ -5,8 +5,9 @@ export function projection(
   vw: number,
   vh: number,
   mirror: boolean,
+  zoom = 1,
 ) {
-  const scale = Math.max(vw / w, vh / h),
+  const scale = Math.max(vw / w, vh / h) * zoom,
     x = (vw - w * scale) / 2,
     y = (vh - h * scale) / 2;
   return {
@@ -23,8 +24,20 @@ export function region(
   fraction: number,
   tip?: Point2D,
   hand?: HandFrame,
+  viewport?: { width: number; height: number; zoom: number },
 ): CropRegion {
-  const size = Math.max(1, Math.round(Math.min(w, h) * fraction));
+  const scale =
+    viewport &&
+    Math.max(viewport.width / w, viewport.height / h) * viewport.zoom;
+  const visibleW = viewport && scale ? viewport.width / scale : w;
+  const visibleH = viewport && scale ? viewport.height / scale : h;
+  const zoom = viewport?.zoom ?? 1;
+  const size = Math.max(
+    1,
+    Math.floor(
+      Math.min((Math.min(w, h) * fraction) / zoom, visibleW, visibleH),
+    ),
+  );
   let x = tip ? tip.x * w : w / 2,
     y = tip ? tip.y * h : h / 2;
   if (tip && hand) {
@@ -37,9 +50,11 @@ export function region(
     x += dx * shift;
     y += dy * shift;
   }
+  const minX = (w - visibleW) / 2;
+  const minY = (h - visibleH) / 2;
   return {
-    x: Math.round(Math.max(0, Math.min(w - size, x - size / 2))),
-    y: Math.round(Math.max(0, Math.min(h - size, y - size / 2))),
+    x: Math.round(Math.max(minX, Math.min(w - minX - size, x - size / 2))),
+    y: Math.round(Math.max(minY, Math.min(h - minY - size, y - size / 2))),
     size,
   };
 }

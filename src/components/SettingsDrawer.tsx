@@ -26,13 +26,13 @@ export function SettingsDrawer({
   update,
   close,
   onDeviceOnly,
-  allowFastVLM,
+  mobileApple,
 }: {
   config: Config;
   update: (c: Config) => void;
   close: () => void;
   onDeviceOnly: boolean;
-  allowFastVLM: boolean;
+  mobileApple: boolean;
 }) {
   const [list, setList] = useState<string[]>([]),
     [status, setStatus] = useState(""),
@@ -75,23 +75,21 @@ export function SettingsDrawer({
           <X />
         </button>
       </header>
-      {(!onDeviceOnly || allowFastVLM) && (
-        <label>
-          Inference engine
-          <select
-            value={config.mode}
-            onChange={(e) => set("mode", e.target.value as VLMMode)}
-          >
-            <option value="lite">On-device object and text recognition</option>
-            {!onDeviceOnly && <option value="lan">LAN Ollama</option>}
-            {allowFastVLM && (
-              <option value="webgpu" disabled={!supportsGPU()}>
-                On-device FastVLM
-              </option>
-            )}
-          </select>
-        </label>
-      )}
+      <label>
+        Inference engine
+        <select
+          value={config.mode}
+          onChange={(e) => set("mode", e.target.value as VLMMode)}
+        >
+          <option value="lite">On-device object and text recognition</option>
+          {!onDeviceOnly && <option value="lan">LAN Ollama</option>}
+          <option value="webgpu" disabled={!supportsGPU()}>
+            {mobileApple
+              ? "FastVLM (experimental on iPhone)"
+              : "On-device FastVLM"}
+          </option>
+        </select>
+      </label>
       {config.mode === "lan" ? (
         <>
           <label>
@@ -121,8 +119,9 @@ export function SettingsDrawer({
         </>
       ) : config.mode === "webgpu" ? (
         <p>
-          FastVLM downloads its weights on first capture. Keep Safari open.
-          Switch to LAN if the device runs out of memory.
+          {mobileApple
+            ? "FastVLM can exceed Safari’s available memory and reload this tab. Reopening RETICLE returns to lightweight mode."
+            : "FastVLM downloads its weights on first capture. Keep the tab open during setup."}
         </p>
       ) : (
         <p>
@@ -171,6 +170,11 @@ export function SettingsDrawer({
         />{" "}
         Show hand skeleton
       </label>
+      <p>
+        To zoom, hold up your index, middle, and ring fingers with your pinky
+        curled. Move your hand up to zoom in or down to zoom out. Lower your
+        hand to keep that zoom.
+      </p>
     </dialog>
   );
 }

@@ -60,6 +60,7 @@ export default function App() {
     };
   });
   const [preset, setPreset] = useState<PromptPreset>("Identify"),
+    [zoom, setZoom] = useState(1),
     [settings, setSettings] = useState(false),
     [starting, setStarting] = useState(false);
   const [fps, setFps] = useState(0),
@@ -209,7 +210,15 @@ export default function App() {
     if (!video || job.current || settings || result) return;
     try {
       const area =
-        r ?? region(video.videoWidth, video.videoHeight, config.fraction);
+        r ??
+        region(
+          video.videoWidth,
+          video.videoHeight,
+          config.fraction,
+          undefined,
+          undefined,
+          { width: video.clientWidth, height: video.clientHeight, zoom },
+        );
       const image = crop(video, area);
       setLocked(area);
       tick(true);
@@ -229,6 +238,8 @@ export default function App() {
     active: camera.ready && !(busy && config.mode === "webgpu"),
     lowMemory: config.mode !== "lan",
     front: camera.front,
+    zoom,
+    setZoom,
     phase: busy || settings ? "busy" : result ? "result" : "aim",
     fraction: config.fraction,
     enter: config.enter,
@@ -251,6 +262,7 @@ export default function App() {
   });
   function launch(front = false) {
     unlockSound();
+    setZoom(1);
     setStarting(true);
     setTrackerError("");
     void (async () => {
@@ -263,7 +275,7 @@ export default function App() {
   }
   return (
     <main className="viewfinder">
-      <CameraView video={camera.video} front={camera.front} />
+      <CameraView video={camera.video} front={camera.front} zoom={zoom} />
       <HudCanvas canvas={canvas} />
       {!camera.ready && (
         <OnboardingOverlay
@@ -303,6 +315,11 @@ export default function App() {
           {(error || trackerError) && (
             <div className="glass notice" role="alert">
               {error || trackerError}
+              {error && config.mode === "webgpu" && (
+                <button onClick={() => configure({ ...config, mode: "lite" })}>
+                  Use lightweight mode
+                </button>
+              )}
               <button
                 onClick={() => {
                   setError("");
@@ -323,6 +340,8 @@ export default function App() {
           shoot={() => shoot(loop.target.current ?? undefined)}
           disabled={busy}
           presets={availablePresets}
+          zoom={zoom}
+          setZoom={setZoom}
         />
       )}
       {result && (
@@ -343,7 +362,7 @@ export default function App() {
         <SettingsDrawer
           config={config}
           onDeviceOnly={publicBuild}
-          allowFastVLM={!mobileApple}
+          mobileApple={mobileApple}
           update={configure}
           close={() => {
             setSettings(false);
