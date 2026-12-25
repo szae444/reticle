@@ -1,0 +1,31 @@
+{
+  "name": "reticle",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^6.0.0",
+    "@fontsource/jetbrains-mono": "^6.0.0",
+    "@huggingface/transformers": "^3.8",
+    "@mediapipe/tasks-vision": "0.10.32",
+    "lucide-react": "^0.468",
+    "react": "^19",
+    "react-dom": "^19",
+    "zod": "^4"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-basic-ssl": "^1.2",
+    "prettier": "^3.10.3",
+    "tailwindcss": "^4",
+    "typescript": "^5.9",
+    "vite": "^6"
+  }
+}

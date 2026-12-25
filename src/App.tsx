@@ -1,0 +1,282 @@
+import { useEffect, useRef, useState } from "react";
+import { CameraView } from "./components/CameraView";
+import { HudCanvas } from "./components/HudCanvas";
+import { TopStatusBar } from "./components/TopStatusBar";
+import { ModePillBar } from "./components/ModePillBar";
+import { ResultSheet } from "./components/ResultSheet";
+import {
+  SettingsDrawer,
+  defaults,
+  type Config,
+} from "./components/SettingsDrawer";
+import { OnboardingOverlay } from "./components/OnboardingOverlay";
+import { useCamera } from "./hooks/useCamera";
+import { useReticleLoop } from "./hooks/useReticleLoop";
+import { crop, region } from "./vision/roiCropper";
+import { ollama } from "./ai/ollamaProvider";
+import { checkGPU, webgpu } from "./ai/webgpuProvider";
+import {
+  presets,
+  type AnalysisResult,
+  type PromptPreset,
+  type VLMProvider,
+} from "./types/ai";
+import type { CropRegion } from "./types/vision";
+import { unlockSound, tick } from "./utils/soundFeedback";
+import { stopSpeech } from "./utils/speech";
+export default function App() {
+  const publicBuild = import.meta.env.MODE === "pages";
+  const camera = useCamera(),
+    canvas = useRef<HTMLCanvasElement>(null),
+    job = useRef<AbortController | null>(null),
+    gpu = useRef<VLMProvider | null>(null);
+  const [config, setConfig] = useState<Config>(() => {
+    let saved = {};
+    try {
+      saved = JSON.parse(localStorage.getItem("reticle-settings") || "{}");
+    } catch {
+      /* Use defaults. */
+    }
+    return {
+      ...defaults,
+      ...saved,
+      ...(publicBuild ? { mode: "webgpu" as const } : {}),
+    };
+  });
+  const [preset, setPreset] = useState<PromptPreset>("Identify"),
+    [settings, setSettings] = useState(false),
+    [starting, setStarting] = useState(false);
+  const [fps, setFps] = useState(0),
+    [progress, setProgress] = useState<number | null>(null),
+    [error, setError] = useState(""),
+    [trackerError, setTrackerError] = useState("");
+  const [busy, setBusy] = useState(false),
+    [locked, setLocked] = useState<CropRegion | null>(null),
+    [toast, setToast] = useState("");
+  const [result, setResult] = useState<{
+    data: AnalysisResult;
+    image: string;
+    ms: number;
+    preset: PromptPreset;
+  } | null>(null);
+  useEffect(
+    () => () => {
+      job.current?.abort();
+      gpu.current?.dispose?.();
+      stopSpeech();
+    },
+    [],
+  );
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(""), 1500);
+    return () => clearTimeout(id);
+  }, [toast]);
+  useEffect(() => {
+    const pause = () => {
+      if (document.hidden) {
+        job.current?.abort();
+        gpu.current?.dispose?.();
+        gpu.current = null;
+        stopSpeech();
+      }
+    };
+    document.addEventListener("visibilitychange", pause);
+    return () => document.removeEventListener("visibilitychange", pause);
+  }, []);
+  function configure(next: Config) {
+    if (next.mode !== config.mode) {
+      job.current?.abort();
+      gpu.current?.dispose?.();
+      gpu.current = null;
+      setProgress(null);
+    }
+    setConfig(next);
+    try {
+      localStorage.setItem("reticle-settings", JSON.stringify(next));
+    } catch {
+      /* Private browsing. */
+    }
+  }
+  async function analyze(image: string, selected: PromptPreset) {
+    if (job.current) return;
+    stopSpeech();
+    setResult(null);
+    setError("");
+    setBusy(true);
+    const request = new AbortController();
+    job.current = request;
+    const timeout = setTimeout(
+      () =>
+        request.abort(
+          new Error("Analysis timed out. Try a smaller model or LAN Ollama."),
+        ),
+      180000,
+    );
+    const start = performance.now();
+    try {
+      if (config.mode === "webgpu" && !gpu.current) {
+        await checkGPU();
+        request.signal.throwIfAborted();
+        setProgress(0);
+        gpu.current = webgpu(setProgress);
+      }
+      const provider =
+        config.mode === "webgpu"
+          ? gpu.current!
+          : ollama(config.base, config.model);
+      const data = await provider.analyze(image, selected, request.signal);
+      if (!request.signal.aborted)
+        setResult({
+          data,
+          image,
+          ms: Math.round(performance.now() - start),
+          preset: selected,
+        });
+    } catch (e) {
+      if (!request.signal.aborted || request.signal.reason instanceof Error)
+        setError(String(request.signal.reason ?? e));
+    } finally {
+      clearTimeout(timeout);
+      job.current = null;
+      setBusy(false);
+      setLocked(null);
+      setProgress(null);
+    }
+  }
+  function shoot(r?: CropRegion) {
+    const video = camera.video.current;
+    if (!video || job.current || settings || result) return;
+    try {
+      const area =
+        r ?? region(video.videoWidth, video.videoHeight, config.fraction);
+      const image = crop(video, area);
+      setLocked(area);
+      tick(true);
+      void analyze(image, preset);
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+  function dismiss() {
+    setResult(null);
+    stopSpeech();
+    loop.cooldown();
+  }
+  const loop = useReticleLoop({
+    video: camera.video,
+    canvas,
+    active: camera.ready,
+    front: camera.front,
+    phase: busy || settings ? "busy" : result ? "result" : "aim",
+    fraction: config.fraction,
+    enter: config.enter,
+    release: config.release,
+    debug: config.debug,
+    locked,
+    capture: shoot,
+    dismiss,
+    cycle: () => {
+      const next = presets[(presets.indexOf(preset) + 1) % presets.length];
+      setPreset(next);
+      setToast(next);
+      tick();
+    },
+    fps: setFps,
+    error: setTrackerError,
+  });
+  function launch(front = false) {
+    unlockSound();
+    setStarting(true);
+    setTrackerError("");
+    void (async () => {
+      setError("");
+      if (publicBuild) await checkGPU();
+      await camera.start(front);
+    })()
+      .catch((e) => setError(String(e)))
+      .finally(() => setStarting(false));
+  }
+  return (
+    <main className="viewfinder">
+      <CameraView video={camera.video} front={camera.front} />
+      <HudCanvas canvas={canvas} />
+      {!camera.ready && (
+        <OnboardingOverlay
+          launch={() => launch()}
+          error={camera.error || error}
+          starting={starting}
+          onDevice={config.mode === "webgpu"}
+        />
+      )}
+      <TopStatusBar
+        label={
+          config.mode === "lan" ? "LAN · " + config.model : "WEBGPU · FastVLM"
+        }
+        fps={fps}
+        ready={camera.ready}
+        flip={() => launch(!camera.front)}
+        settings={() => setSettings(true)}
+        progress={progress}
+      />
+      {camera.ready && (
+        <div className="feedback" aria-live="polite">
+          {busy && (
+            <div className="glass notice">
+              {progress !== null && progress < 100
+                ? "Preparing FastVLM · " + progress + "%"
+                : "Analyzing crop"}{" "}
+              <button onClick={() => job.current?.abort()}>Cancel</button>
+            </div>
+          )}
+          {(error || trackerError) && (
+            <div className="glass notice" role="alert">
+              {error || trackerError}
+              <button
+                onClick={() => {
+                  setError("");
+                  setTrackerError("");
+                }}
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+          {toast && <div className="glass notice">{toast}</div>}
+        </div>
+      )}
+      {camera.ready && !result && (
+        <ModePillBar
+          preset={preset}
+          set={setPreset}
+          shoot={() => shoot(loop.target.current ?? undefined)}
+          disabled={busy}
+        />
+      )}
+      {result && (
+        <ResultSheet
+          result={result.data}
+          image={result.image}
+          preset={result.preset}
+          ms={result.ms}
+          close={dismiss}
+          rerun={(p) => {
+            setPreset(p);
+            void analyze(result.image, p);
+          }}
+        />
+      )}
+      {settings && (
+        <SettingsDrawer
+          config={config}
+          onDeviceOnly={publicBuild}
+          update={configure}
+          close={() => {
+            setSettings(false);
+            loop.cooldown();
+          }}
+        />
+      )}
+    </main>
+  );
+}
