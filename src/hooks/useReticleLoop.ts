@@ -8,6 +8,7 @@ type Options = {
   video: RefObject<HTMLVideoElement | null>;
   canvas: RefObject<HTMLCanvasElement | null>;
   active: boolean;
+  lowMemory: boolean;
   front: boolean;
   phase: "aim" | "busy" | "result";
   fraction: number;
@@ -39,7 +40,7 @@ export function useReticleLoop(options: Options) {
     let hand: HandFrame | undefined, tip: { x: number; y: number } | undefined;
     const filter = new OneEuroFilter();
     let state = machine.current.update(undefined, 0, "aim", 0.35, 0.48);
-    void createTracker()
+    void createTracker(options.lowMemory)
       .then((value) => {
         if (dead) value.close();
         else tracker = value;
@@ -203,6 +204,6 @@ export function useReticleLoop(options: Options) {
       target.current = null;
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [options.active, options.video, options.canvas]);
+  }, [options.active, options.lowMemory, options.video, options.canvas]);
   return { target, cooldown: () => machine.current.dismiss(performance.now()) };
 }

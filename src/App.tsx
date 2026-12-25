@@ -24,6 +24,17 @@ import {
 import type { CropRegion } from "./types/vision";
 import { unlockSound, tick } from "./utils/soundFeedback";
 import { stopSpeech } from "./utils/speech";
+const pendingAnalysis = "reticle-analysis-in-progress";
+
+function consumeInterruptedAnalysis() {
+  try {
+    const interrupted = sessionStorage.getItem(pendingAnalysis) === "1";
+    sessionStorage.removeItem(pendingAnalysis);
+    return interrupted;
+  } catch {
+    return false;
+  }
+}
 export default function App() {
   const publicBuild = import.meta.env.MODE === "pages";
   const camera = useCamera(),
@@ -48,7 +59,11 @@ export default function App() {
     [starting, setStarting] = useState(false);
   const [fps, setFps] = useState(0),
     [progress, setProgress] = useState<number | null>(null),
-    [error, setError] = useState(""),
+    [error, setError] = useState(() =>
+      consumeInterruptedAnalysis()
+        ? "The browser reloaded during analysis. Close other tabs, then reopen the viewfinder and try once more. If it returns here again, try RETICLE on another WebGPU device."
+        : "",
+    ),
     [trackerError, setTrackerError] = useState("");
   const [busy, setBusy] = useState(false),
     [locked, setLocked] = useState<CropRegion | null>(null),
@@ -73,16 +88,27 @@ export default function App() {
     return () => clearTimeout(id);
   }, [toast]);
   useEffect(() => {
+    let releaseTimer: ReturnType<typeof setTimeout> | undefined;
     const pause = () => {
+      clearTimeout(releaseTimer);
       if (document.hidden) {
-        job.current?.abort();
-        gpu.current?.dispose?.();
-        gpu.current = null;
         stopSpeech();
+        releaseTimer = setTimeout(() => {
+          job.current?.abort(
+            new Error(
+              "Analysis paused while Safari was in the background. Take another capture when ready.",
+            ),
+          );
+          gpu.current?.dispose?.();
+          gpu.current = null;
+        }, 30_000);
       }
     };
     document.addEventListener("visibilitychange", pause);
-    return () => document.removeEventListener("visibilitychange", pause);
+    return () => {
+      clearTimeout(releaseTimer);
+      document.removeEventListener("visibilitychange", pause);
+    };
   }, []);
   function configure(next: Config) {
     if (next.mode !== config.mode) {
@@ -109,12 +135,25 @@ export default function App() {
     const timeout = setTimeout(
       () =>
         request.abort(
-          new Error("Analysis timed out. Try a smaller model or LAN Ollama."),
+          new Error(
+            "Analysis timed out. Keep RETICLE open and check your connection before retrying.",
+          ),
         ),
-      180000,
+      config.mode === "webgpu" ? 600_000 : 180_000,
     );
     const start = performance.now();
     try {
+      if (config.mode === "webgpu") {
+        try {
+          sessionStorage.setItem(pendingAnalysis, "1");
+        } catch {
+          /* Storage is optional. */
+        }
+        camera.video.current?.pause();
+        // Let React release the hand tracker before WebGPU reserves model memory.
+        await new Promise<void>((resolve) => setTimeout(resolve, 100));
+        request.signal.throwIfAborted();
+      }
       if (config.mode === "webgpu" && !gpu.current) {
         await checkGPU();
         request.signal.throwIfAborted();
@@ -137,6 +176,14 @@ export default function App() {
       if (!request.signal.aborted || request.signal.reason instanceof Error)
         setError(String(request.signal.reason ?? e));
     } finally {
+      if (config.mode === "webgpu") {
+        try {
+          sessionStorage.removeItem(pendingAnalysis);
+        } catch {
+          /* Storage is optional. */
+        }
+        if (!document.hidden) void camera.video.current?.play().catch(() => {});
+      }
       clearTimeout(timeout);
       job.current = null;
       setBusy(false);
@@ -166,7 +213,8 @@ export default function App() {
   const loop = useReticleLoop({
     video: camera.video,
     canvas,
-    active: camera.ready,
+    active: camera.ready && !(busy && config.mode === "webgpu"),
+    lowMemory: config.mode === "webgpu",
     front: camera.front,
     phase: busy || settings ? "busy" : result ? "result" : "aim",
     fraction: config.fraction,
@@ -215,7 +263,9 @@ export default function App() {
         }
         fps={fps}
         ready={camera.ready}
-        flip={() => launch(!camera.front)}
+        flip={() => {
+          if (!job.current) launch(!camera.front);
+        }}
         settings={() => setSettings(true)}
         progress={progress}
       />

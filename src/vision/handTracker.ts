@@ -1,5 +1,5 @@
 import { FilesetResolver, HandLandmarker } from "@mediapipe/tasks-vision";
-export async function createTracker() {
+export async function createTracker(lowMemory = false) {
   const base = import.meta.env.BASE_URL;
   const files = await FilesetResolver.forVisionTasks(base + "vision-wasm");
   const options = { runningMode: "VIDEO" as const, numHands: 1 };
@@ -8,10 +8,11 @@ export async function createTracker() {
       ...options,
       baseOptions: {
         modelAssetPath: base + "hand_landmarker.task",
-        delegate: "GPU",
+        delegate: lowMemory ? "CPU" : "GPU",
       },
     });
-  } catch {
+  } catch (error) {
+    if (lowMemory) throw error;
     return await HandLandmarker.createFromOptions(files, {
       ...options,
       baseOptions: {

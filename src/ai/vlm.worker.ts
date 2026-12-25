@@ -7,6 +7,7 @@ import {
 } from "@huggingface/transformers";
 env.useBrowserCache = true;
 env.allowLocalModels = false;
+if (env.backends.onnx.wasm) env.backends.onnx.wasm.numThreads = 1;
 const id = "onnx-community/FastVLM-0.5B-ONNX";
 let engine:
   | Promise<
@@ -52,18 +53,29 @@ self.onmessage = async ({ data }) => {
     const inputs = await processor(image, prompt, {
       add_special_tokens: false,
     });
-    const output = await model.generate({
-      ...inputs,
-      max_new_tokens: 256,
-      do_sample: false,
-    });
-    if (!(output instanceof Tensor))
-      throw new Error("Unexpected model output.");
-    const [text] = processor.batch_decode(
-      output.slice(null, [inputs.input_ids.dims.at(-1), null]),
-      { skip_special_tokens: true },
-    );
-    self.postMessage({ text });
+    let output: Tensor | undefined;
+    let generated: Tensor | undefined;
+    try {
+      const result = await model.generate({
+        ...inputs,
+        max_new_tokens: 192,
+        do_sample: false,
+      });
+      if (!(result instanceof Tensor))
+        throw new Error("Unexpected model output.");
+      output = result;
+      generated = output.slice(null, [inputs.input_ids.dims.at(-1), null]);
+      const [text] = processor.batch_decode(generated, {
+        skip_special_tokens: true,
+      });
+      self.postMessage({ text });
+    } finally {
+      generated?.dispose();
+      output?.dispose();
+      for (const input of Object.values(inputs)) {
+        if (input instanceof Tensor) input.dispose();
+      }
+    }
   } catch (error) {
     self.postMessage({ error: String(error) });
   }

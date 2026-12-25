@@ -27,9 +27,7 @@ export function webgpu(progress: (n: number) => void): VLMProvider {
           return;
         }
         if (!supportsGPU()) {
-          reject(
-            new Error("WebGPU is unavailable. Choose LAN Ollama in Settings."),
-          );
+          reject(new Error("WebGPU is unavailable on this device."));
           return;
         }
         worker ??= new Worker(new URL("./vlm.worker.ts", import.meta.url), {
@@ -44,7 +42,7 @@ export function webgpu(progress: (n: number) => void): VLMProvider {
         const fail = (message: string) => {
           cleanup();
           dispose();
-          reject(new Error(message + " Try LAN Ollama."));
+          reject(new Error(message));
         };
         const abort = () => {
           cleanup();
@@ -52,7 +50,10 @@ export function webgpu(progress: (n: number) => void): VLMProvider {
           reject(signal.reason);
         };
         signal.addEventListener("abort", abort, { once: true });
-        active.onerror = () => fail("The on-device model stopped.");
+        active.onerror = () =>
+          fail(
+            "The on-device model stopped. Close other tabs and try one more capture.",
+          );
         active.onmessage = ({ data }) => {
           if (typeof data.progress === "number") {
             progress(data.progress);
