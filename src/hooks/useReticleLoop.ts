@@ -4,6 +4,7 @@ import { GestureMachine } from "../vision/gestureStateMachine";
 import { OneEuroFilter } from "../vision/oneEuroFilter";
 import { HandZoom } from "../vision/handZoom";
 import { TargetFocus } from "../vision/targetFocus";
+import { createDetailSampler } from "../vision/targetDetail";
 import { projection, region } from "../vision/roiCropper";
 import type { HandFrame, CropRegion } from "../types/vision";
 type Options = {
@@ -15,6 +16,7 @@ type Options = {
   zoom: number;
   setZoom: (value: number) => void;
   focusStatus: (status: "target" | "auto") => void;
+  focusHint: (message: string | null) => void;
   phase: "aim" | "busy" | "result";
   fraction: number;
   enter: number;
@@ -49,6 +51,8 @@ export function useReticleLoop(options: Options) {
     let focusTrack: MediaStreamTrack | undefined;
     let reportedFocus: "target" | "auto" | undefined;
     let zooming = false;
+    const sampleDetail = createDetailSampler();
+    let lastDetail = -Infinity;
     let state = machine.current.update(undefined, 0, "aim", 0.35, 0.48);
     void createTracker(options.lowMemory)
       .then((value) => {
@@ -134,6 +138,14 @@ export function useReticleLoop(options: Options) {
         o.focusStatus(focusStatus);
       }
       const rFocus = target.current;
+      if (now - lastDetail >= 350) {
+        lastDetail = now;
+        o.focusHint(
+          focusStatus === "auto" && hand && !zooming && o.phase === "aim"
+            ? sampleDetail(v, rFocus)
+            : null,
+        );
+      }
       focus?.update(
         hand && tip && !zooming && o.phase === "aim"
           ? {

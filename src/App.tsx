@@ -61,6 +61,7 @@ export default function App() {
   });
   const [preset, setPreset] = useState<PromptPreset>("Identify"),
     [focusStatus, setFocusStatus] = useState<"target" | "auto">("auto"),
+    [focusHint, setFocusHint] = useState<string | null>(null),
     [zoom, setZoom] = useState(1),
     [settings, setSettings] = useState(false),
     [starting, setStarting] = useState(false);
@@ -242,6 +243,7 @@ export default function App() {
     zoom,
     setZoom,
     focusStatus: setFocusStatus,
+    focusHint: setFocusHint,
     phase: busy || settings ? "busy" : result ? "result" : "aim",
     fraction: config.fraction,
     enter: config.enter,
@@ -333,6 +335,12 @@ export default function App() {
             </div>
           )}
           {toast && <div className="glass notice">{toast}</div>}
+          {!busy &&
+            !result &&
+            !error &&
+            !trackerError &&
+            !toast &&
+            focusHint && <div className="glass notice">{focusHint}</div>}
         </div>
       )}
       {camera.ready && !result && (
