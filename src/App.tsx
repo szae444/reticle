@@ -58,6 +58,7 @@ export default function App() {
     [settings, setSettings] = useState(false),
     [starting, setStarting] = useState(false);
   const [fps, setFps] = useState(0),
+    [stage, setStage] = useState(""),
     [progress, setProgress] = useState<number | null>(null),
     [error, setError] = useState(() =>
       consumeInterruptedAnalysis()
@@ -158,7 +159,7 @@ export default function App() {
         await checkGPU();
         request.signal.throwIfAborted();
         setProgress(0);
-        gpu.current = webgpu(setProgress);
+        gpu.current = webgpu(setProgress, setStage);
       }
       const provider =
         config.mode === "webgpu"
@@ -189,6 +190,7 @@ export default function App() {
       setBusy(false);
       setLocked(null);
       setProgress(null);
+      setStage("");
     }
   }
   function shoot(r?: CropRegion) {
@@ -274,7 +276,7 @@ export default function App() {
           {busy && (
             <div className="glass notice">
               {progress !== null && progress < 100
-                ? "Preparing FastVLM · " + progress + "%"
+                ? stage || "Checking saved model files"
                 : "Analyzing crop"}{" "}
               <button onClick={() => job.current?.abort()}>Cancel</button>
             </div>

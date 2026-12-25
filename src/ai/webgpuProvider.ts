@@ -12,7 +12,10 @@ export async function checkGPU() {
       "On-device analysis needs a browser with an available WebGPU adapter. On iPhone, use Safari on iOS 26 or later.",
     );
 }
-export function webgpu(progress: (n: number) => void): VLMProvider {
+export function webgpu(
+  progress: (n: number) => void,
+  stage: (message: string) => void,
+): VLMProvider {
   let worker: Worker | undefined;
   const dispose = () => {
     worker?.terminate();
@@ -55,6 +58,10 @@ export function webgpu(progress: (n: number) => void): VLMProvider {
             "The on-device model stopped. Close other tabs and try one more capture.",
           );
         active.onmessage = ({ data }) => {
+          if (typeof data.stage === "string") {
+            stage(data.stage);
+            return;
+          }
           if (typeof data.progress === "number") {
             progress(data.progress);
             return;
