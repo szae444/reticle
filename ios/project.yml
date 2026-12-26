@@ -1,0 +1,25 @@
+name: RETICLE
+options:
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  RETICLE:
+    type: application
+    platform: iOS
+    sources: [RETICLE]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.szae444.reticle
+        SWIFT_VERSION: "5.0"
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSCameraUsageDescription: RETICLE uses your camera to track your pointing hand and focus on your target.
+schemes:
+  RETICLE:
+    build:
+      targets:
+        RETICLE: all
